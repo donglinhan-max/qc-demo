@@ -1,0 +1,21 @@
+name: qc
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  qc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt ruff pytest
+      - run: python -m compileall -q src            # R1
+      - run: ruff check .                            # R2
+      - run: bash scripts/gate_magic_string.sh       # R3
+      - run: bash scripts/gate_except_pass.sh        # R11
+      - run: python scripts/check_dead_links.py      # R5 死链
+      - run: PYTHONPATH=src pytest -q                # R5/R6/R12
+      - run: python scripts/probe.py --check         # R7(离线,返回码=达标与否)

@@ -1,0 +1,36 @@
+repos:
+  - repo: local
+    hooks:
+      - id: compile
+        name: R1 py-compile
+        entry: python -m py_compile
+        language: system
+        files: \.py$
+        exclude: ^demo/fixtures/
+      - id: ruff
+        name: R2 ruff
+        entry: ruff check --force-exclude
+        language: system
+        files: \.py$
+        exclude: ^demo/fixtures/
+      - id: magic-string
+        name: R3 no-magic-string
+        entry: bash scripts/gate_magic_string.sh
+        language: system
+        pass_filenames: false
+      - id: except-pass
+        name: R11 no-silent-except
+        entry: bash scripts/gate_except_pass.sh
+        language: system
+        pass_filenames: false
+      - id: tdd
+        name: R4 test-companion
+        entry: bash scripts/gate_tdd.sh
+        language: system
+        pass_filenames: false
+      - id: pytest
+        name: R5/R6 pytest
+        entry: pytest -q
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
