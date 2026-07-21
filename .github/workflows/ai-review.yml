@@ -1,0 +1,24 @@
+name: ai-review
+on:
+  pull_request:
+jobs:
+  ai-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      # anthropic 可选:装上则在有 ANTHROPIC_API_KEY 时走真实 Claude,否则用规则清单
+      - run: pip install anthropic || true
+      - name: 生成 PR diff
+        run: |
+          git fetch origin "${{ github.base_ref }}"
+          git diff "origin/${{ github.base_ref }}...HEAD" > pr.diff
+          echo "----- diff 行数 -----"; wc -l pr.diff
+      - name: R9 AI 代码审查(不通过则 check 变红 → 合并禁用)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python scripts/ai_review.py --diff-file pr.diff
