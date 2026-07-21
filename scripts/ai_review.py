@@ -44,6 +44,23 @@ SYSTEM_PROMPT = """\
 只报清单内的问题,不发散、不臆测。"""
 
 
+def extract_code_diff(diff: str) -> str:
+    """只保留代码文件(.py,排除 demo/fixtures)的 diff 段。
+
+    代码审查器不该审文档/配置里的示例文字(例如 README 里为讲解 R3 而写的
+    status 裸字符串示例),否则会把"讲解反例"误判成"引入反例"。
+    """
+    kept, keep = [], False
+    for line in diff.splitlines(keepends=True):
+        if line.startswith("+++ "):
+            m = re.match(r"\+\+\+ b/(.*)", line.rstrip("\n"))
+            path = m.group(1) if m else ""
+            keep = path.endswith(".py") and not path.startswith("demo/fixtures/")
+        if keep:
+            kept.append(line)
+    return "".join(kept)
+
+
 def rule_review(diff: str):
     """确定性清单审查:返回 (verdict, issues)。"""
     issues = []
@@ -82,11 +99,13 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.diff_file:
-        diff = open(args.diff_file, encoding="utf-8").read()
+        raw = open(args.diff_file, encoding="utf-8").read()
     else:
-        diff = sys.stdin.read()
+        raw = sys.stdin.read()
+
+    diff = extract_code_diff(raw)
     if not diff.strip():
-        print("✓ AI Review: 空 diff,放行")
+        print("✓ AI Review:本次改动不含需审查的代码文件(仅文档/配置),放行")
         return 0
 
     mode = "Claude(haiku)" if os.environ.get("ANTHROPIC_API_KEY") else "规则清单(离线)"
