@@ -59,8 +59,10 @@ make demo      # 逐门演示:每道门拦住坏改动后自动还原
 | R2 Lint | 全量 lint | `ruff check .` |
 | R3 枚举 | 全仓扫裸字符串 | `scripts/gate_magic_string.sh` |
 | R11 吞异常 | 全仓扫吞异常 | `scripts/gate_except_pass.sh` |
+| **R4 测试伴随(CI 兜底)** | 改了 `src/` 却没动 `tests/` → 拦(对比 PR base 分支) | `scripts/gate_tdd.sh` |
 | R5 死链 | 所有 `.md` 的相对链接 target 必须存在 | `scripts/check_dead_links.py` |
-| **运行测试** | **`pytest` 全绿**(权威强制;含下方守门/回归测试) | `pytest -q` |
+| **运行测试** | **`pytest` 全绿**(权威强制;含下方守门/回归测试) | `pytest -q --cov=src` |
+| **差异覆盖率** | 本次新增的 `src/` 代码行必须被测试覆盖(≥90%) | `diff-cover`(对比 base) |
 | R5 守门 | 枚举完整 / 体量上限 / 反回退不变量 | `tests/test_guards.py` |
 | R6 回归 | 除零必抛异常,永不回退 | `tests/test_regression.py` |
 | R12 LLM QC | prompt 模板不含样例块 | `tests/test_guards.py` |
@@ -71,6 +73,7 @@ make demo      # 逐门演示:每道门拦住坏改动后自动还原
 | 门 | 防护 | 实现 |
 |---|---|---|
 | R9 AI 审查 | 按固定清单审 PR diff(吞异常/宽捕获/裸字符串/`eval`·`exec`)。有 `ANTHROPIC_API_KEY` 走真实 Claude,否则规则清单 | `scripts/ai_review.py` |
+| R4 测试伴随(语义) | 改了 `src/` 却无配套 `tests/` → REQUEST CHANGES | `scripts/ai_review.py` |
 
 ---
 
@@ -97,7 +100,8 @@ make demo      # 逐门演示:每道门拦住坏改动后自动还原
 | R1 编译 | py_compile / compileall | A1 + B |
 | R2 Lint | ruff | A1 + B |
 | R3 枚举 | grep 门 | A1 + B |
-| R4 TDD | 伴随门(A1)+ 运行测试(A2/B) | A1 + A2 + B |
+| R4 TDD | 伴随门(A1 + **B 兜底**)+ 运行测试(A2/B)+ AI 审查兜底 | A1 + A2 + B |
+| 覆盖率 | 差异覆盖率:新增 src 行须被测试覆盖 | B |
 | R5 守门 | 断言测试 + 死链扫描 | B |
 | R6 回归 | 回归测试 | A2 + B |
 | R7 验证 | 离线探针 | B |

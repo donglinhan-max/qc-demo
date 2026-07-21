@@ -61,6 +61,16 @@ def extract_code_diff(diff: str) -> str:
     return "".join(kept)
 
 
+def tdd_companion_issue(raw_diff: str):
+    """R4 语义兜底:改了 src/*.py 却没有配套 tests/*.py 改动 → 提示补测试。"""
+    files = re.findall(r"^\+\+\+ b/(.*)$", raw_diff, re.M)
+    changed_src = any(f.startswith("src/") and f.endswith(".py") for f in files)
+    changed_test = any(f.startswith("tests/") and f.endswith(".py") for f in files)
+    if changed_src and not changed_test:
+        return "[tdd-companion] 改了 src/ 但没有配套 tests/ 改动,请补对应测试(R4)"
+    return None
+
+
 def rule_review(diff: str):
     """确定性清单审查:返回 (verdict, issues)。"""
     issues = []
@@ -104,29 +114,37 @@ def main() -> int:
         raw = sys.stdin.read()
 
     diff = extract_code_diff(raw)
-    if not diff.strip():
+    tdd_issue = tdd_companion_issue(raw)
+
+    if not diff.strip() and not tdd_issue:
         print("✓ AI Review:本次改动不含需审查的代码文件(仅文档/配置),放行")
         return 0
 
-    mode = "Claude(haiku)" if os.environ.get("ANTHROPIC_API_KEY") else "规则清单(离线)"
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        try:
-            verdict, issues = llm_review(diff)
-        except Exception as e:  # 真实 LLM 不可用时回退到规则清单,并明确报出原因(不静默)
-            print(f"⚠ Claude 审查失败,回退规则清单:{e}", file=sys.stderr)
-            mode = "规则清单(回退)"
-            verdict, issues = rule_review(diff)
-    else:
-        verdict, issues = rule_review(diff)
+    mode = "规则清单(离线)"
+    issues = []
+    if diff.strip():
+        if os.environ.get("ANTHROPIC_API_KEY"):
+            mode = "Claude(haiku)"
+            try:
+                _, code_issues = llm_review(diff)
+            except Exception as e:  # LLM 不可用时回退规则清单,明确报因(不静默)
+                print(f"⚠ Claude 审查失败,回退规则清单:{e}", file=sys.stderr)
+                mode = "规则清单(回退)"
+                _, code_issues = rule_review(diff)
+        else:
+            _, code_issues = rule_review(diff)
+        issues += code_issues
+    if tdd_issue:
+        issues.append(tdd_issue)
 
     print(f"R9 AI Review · 模式:{mode}")
-    if verdict == "approve":
+    if not issues:
         print("✓ APPROVE:未发现清单内的高风险问题")
         return 0
 
     print("❌ REQUEST CHANGES:发现以下问题")
     for it in issues:
-        print("   - " + it)
+        print("   " + it)
     return 1
 
 

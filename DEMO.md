@@ -296,3 +296,8 @@ git branch -D bad-feat danger-demo 2>/dev/null
 | 2.2 | CI + 绕门无效 | B+C | PR BLOCKED |
 | 2.3 | R9 AI 审查 | B(+C) | qc 绿但 ai-review 红 |
 | 2.4 | 放行 | 全层 | 双绿 CLEAN 可合并 |
+| 2.6 | R4 TDD CI 兜底 | B | 改 src 无 test 的 PR → qc 红 |
+| 2.7 | 差异覆盖率 | B | 新增 src 行没被测试覆盖 → qc 红 |
+| 2.8 | AI tdd-companion | B | 改 src 无 test → ai-review 红 |
+
+> 补强:一个「改了 `src/` 却不补测试」的坏 PR,会被 `gate_tdd`(伴随)、`diff-cover`(覆盖率)、`ai-review`(语义)**三重拦截**;补上对应测试后三道同时转绿。
