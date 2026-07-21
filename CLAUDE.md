@@ -53,7 +53,18 @@ The gates are the point of the repo — keep business code (`calc.py`, `scope.py
 - **R7 verification probe** — `scripts/probe.py` with a deterministic offline `fake_model`; quantifies a metric before/after; `--check` returns exit 0/1 for CI. In a real project the mock is swapped for a real LLM call.
 - **R11 no silent except** — `scripts/gate_except_pass.sh` greps for `except: pass` with no logging.
 - **R12 LLM prompt QC** — a guard test asserting `prompt.py`'s template contains *rules only, no worked examples* (examples get parroted/固化 by models).
-- **R9 review / R10 no direct push / CI gate** — Tier 2, enforced by Ruleset + required status check named `qc`.
+- **R9 AI review** — `scripts/ai_review.py` (review bot) + `.github/workflows/ai-review.yml`. Reviews the PR diff against a fixed checklist (silent-except, broad-except, magic scope string, `eval`/`exec`, bare-pass). Dual-mode: uses real Claude (haiku) when `ANTHROPIC_API_KEY` secret is set, else a deterministic rule checklist. Runs as required status check `ai-review`; REQUEST CHANGES → check red → merge blocked.
+- **R10 no direct push / CI gate** — Tier 2, enforced by Ruleset + required status checks `qc` and `ai-review`.
+
+## Deployment status (live)
+
+This repo is **already deployed and demonstrated** on GitHub:
+- Repo: `https://github.com/donglinhan-max/qc-demo` (public, account `donglinhan-max`)
+- Branch protection Ruleset id `19307779` on `main`: required PR, required checks **`qc` + `ai-review`**, non-fast-forward, no deletion, no bypass.
+- Two CI workflows on every PR: `qc` (R1/R2/R3/R11/R5/R6/R12/R7) and `ai-review` (R9).
+- Verified live: direct push to `main` rejected (`GH013`); a CI-failing PR is `BLOCKED`; `--no-verify` bypasses local hooks but CI still blocks; `eval()` passes `qc` but `ai-review` catches it.
+
+To run git remote operations, note `~/.gitconfig` has stale token-injecting `insteadOf` rules for github.com — use an explicit `https://x-access-token:$(gh auth token)@github.com/...` URL to bypass them.
 
 ## Working conventions specific to this repo
 
