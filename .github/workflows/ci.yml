@@ -8,14 +8,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                            # 需要历史来和 base 分支比对(TDD/覆盖率门)
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -r requirements.txt ruff pytest
+      - run: pip install -r requirements.txt ruff pytest pytest-cov diff-cover
       - run: python -m compileall -q src            # R1
       - run: ruff check .                            # R2
       - run: bash scripts/gate_magic_string.sh       # R3
       - run: bash scripts/gate_except_pass.sh        # R11
+      - name: R4 测试伴随(CI 兜底,--no-verify 也绕不过)
+        if: github.event_name == 'pull_request'
+        run: bash scripts/gate_tdd.sh
       - run: python scripts/check_dead_links.py      # R5 死链
-      - run: PYTHONPATH=src pytest -q                # R5/R6/R12
+      - run: PYTHONPATH=src pytest -q --cov=src --cov-report=xml   # R5/R6/R12 + 生成覆盖率
+      - name: 差异覆盖率(本次新增的 src 代码必须被测试覆盖)
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch -q origin "$GITHUB_BASE_REF"
+          diff-cover coverage.xml --compare-branch="origin/$GITHUB_BASE_REF" --fail-under=90
       - run: python scripts/probe.py --check         # R7(离线,返回码=达标与否)
